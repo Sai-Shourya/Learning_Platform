@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #F7F8FC;
+    color: #18243A;
+    overflow-x: hidden;
+  }
+}
+
+@layer utilities {
+  .bg-hero-gradient {
+    background: radial-gradient(circle at 15% 20%, rgba(108, 76, 241, 0.14) 0%, transparent 45%),
+      radial-gradient(circle at 85% 25%, rgba(41, 182, 209, 0.14) 0%, transparent 45%),
+      radial-gradient(circle at 60% 85%, rgba(15, 175, 154, 0.10) 0%, transparent 40%),
+      linear-gradient(180deg, #FFFFFF 0%, #F7F8FC 100%);
+  }
+
+  .card-hover {
+    @apply transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card;
+  }
+
+  .glass-panel {
+    @apply bg-white/85 backdrop-blur-md border border-[#E5EAF2];
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
