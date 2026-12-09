@@ -94,12 +94,16 @@ export default function LessonViewer() {
   const prevLesson = currentIndex > 0 ? lessons[currentIndex - 1] : null;
   const nextLesson = currentIndex < lessons.length - 1 ? lessons[currentIndex + 1] : null;
 
-  const handleMarkCompleted = () => {
-    if (!enrolment) {
-      enrollInCourse(course.id, currentUser);
+  const handleMarkCompleted = async () => {
+    try {
+      if (!enrolment) {
+        await enrollInCourse(course.id);
+      }
+      await markLessonCompleted(course.id, lesson.id);
+      addToast(`Completed "${lesson.title}"!`);
+    } catch (completionError) {
+      addToast(completionError.message, 'error');
     }
-    markLessonCompleted(course.id, lesson.id, currentUser);
-    addToast(`Completed "${lesson.title}"!`);
   };
 
   return (

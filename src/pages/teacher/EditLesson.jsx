@@ -31,10 +31,14 @@ export default function EditLesson() {
     );
   }
 
-  const handleUpdateLesson = (updates) => {
-    updateLesson(course.id, lesson.id, updates);
-    addToast(`Saved updates to "${updates.title}"!`);
-    navigate(`/teacher/courses/${course.id}`);
+  const handleUpdateLesson = async (updates) => {
+    try {
+      await updateLesson(course.id, lesson.id, updates);
+      addToast(`Saved updates to "${updates.title}"!`);
+      navigate(`/teacher/courses/${course.id}`);
+    } catch (updateError) {
+      addToast(updateError.message, 'error');
+    }
   };
 
   return (

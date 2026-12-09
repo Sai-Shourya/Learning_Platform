@@ -32,10 +32,14 @@ export default function AddLesson() {
 
   const nextOrder = (course.lessons?.length || 0) + 1;
 
-  const handleCreateLesson = (lessonInput) => {
-    const created = addLesson(course.id, lessonInput);
-    addToast(`Added lesson "${created.title}" to ${course.title}!`);
-    navigate(`/teacher/courses/${course.id}`);
+  const handleCreateLesson = async (lessonInput) => {
+    try {
+      const created = await addLesson(course.id, lessonInput);
+      addToast(`Added lesson "${created.title}" to ${course.title}!`);
+      navigate(`/teacher/courses/${course.id}`);
+    } catch (createError) {
+      addToast(createError.message, 'error');
+    }
   };
 
   return (

@@ -31,6 +31,11 @@ const userSchema=new mongoose.Schema(
       required:true,
     },
 
+    avatarColor:{
+      type:String,
+      default:"#6C4CF1",
+    },
+
     bio:{
       type:String,
       default:"",

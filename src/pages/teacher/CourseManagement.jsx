@@ -46,11 +46,15 @@ export default function CourseManagement() {
   const catStyle = getCategoryStyle(course.category);
   const diffStyle = getDifficultyStyle(course.difficulty);
 
-  const confirmDeleteLesson = () => {
+  const confirmDeleteLesson = async () => {
     if (!lessonToDelete) return;
-    deleteLesson(course.id, lessonToDelete.id);
-    addToast(`Deleted lesson "${lessonToDelete.title}"`);
-    setLessonToDelete(null);
+    try {
+      await deleteLesson(course.id, lessonToDelete.id);
+      addToast(`Deleted lesson "${lessonToDelete.title}"`);
+      setLessonToDelete(null);
+    } catch (deleteError) {
+      addToast(deleteError.message, 'error');
+    }
   };
 
   return (

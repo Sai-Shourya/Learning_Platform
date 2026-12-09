@@ -22,9 +22,9 @@ export function calculateCourseProgress(course, completedLessonIds = []) {
   };
 }
 
-export function parseDurationMinutes(durationStr = '15 min') {
+export function parseDurationMinutes(durationStr = '') {
   const match = String(durationStr).match(/(\d+)/);
-  return match ? parseInt(match[1], 10) : 15;
+  return match ? parseInt(match[1], 10) : 0;
 }
 
 export function formatLearningHours(totalMinutes) {
@@ -60,23 +60,6 @@ export function getDifficultyStyle(difficulty) {
       return { bg: 'bg-[#FFF0ED]', text: 'text-[#E55342]' };
     default:
       return { bg: 'bg-slate-100', text: 'text-[#64748B]' };
-  }
-}
-
-export function getStorageItem(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function setStorageItem(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore quota errors in restricted environments
   }
 }
 

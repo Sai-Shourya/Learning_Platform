@@ -27,10 +27,33 @@ export default function CourseDetails() {
   const { courseId } = useParams();
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { getCourseById, getEnrolment, getCourseEnrolmentCount, enrollInCourse } = useLMS();
+  const {
+    getCourseById,
+    getEnrolment,
+    getCourseEnrolmentCount,
+    enrollInCourse,
+    loading,
+    error,
+    reload,
+  } = useLMS();
   const { addToast } = useToast();
 
   const course = getCourseById(courseId);
+
+  if (loading && !course) {
+    return <p className="py-12 text-center text-sm font-medium text-[#64748B]">Loading course...</p>;
+  }
+
+  if (error && !course) {
+    return (
+      <EmptyState
+        icon={BookOpen}
+        title="Unable to load course"
+        description={error}
+        action={<Button onClick={reload}>Try Again</Button>}
+      />
+    );
+  }
 
   if (!course) {
     return (
@@ -62,9 +85,13 @@ export default function CourseDetails() {
   const diffStyle = getDifficultyStyle(course.difficulty);
   const totalEnrolments = getCourseEnrolmentCount(course);
 
-  const handleEnroll = () => {
-    enrollInCourse(course.id, currentUser);
-    addToast(`Successfully enrolled in "${course.title}"!`);
+  const handleEnroll = async () => {
+    try {
+      await enrollInCourse(course.id);
+      addToast(`Successfully enrolled in "${course.title}"!`);
+    } catch (enrollError) {
+      addToast(enrollError.message, 'error');
+    }
   };
 
   const handleContinue = () => {

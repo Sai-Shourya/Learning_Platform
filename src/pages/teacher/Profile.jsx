@@ -11,40 +11,43 @@ import { formatDate } from '../../utils/helpers';
 
 export default function TeacherProfile() {
   const { currentUser, updateProfile } = useAuth();
-  const { courses, syncUserIdentity } = useLMS();
+  const { courses } = useLMS();
   const { addToast } = useToast();
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
-  const [title, setTitle] = useState(currentUser?.title || 'Principal Engineering Instructor');
+  const [title, setTitle] = useState(currentUser?.title || '');
   const [bio, setBio] = useState(currentUser?.bio || '');
 
   const createdCoursesCount = courses.filter((c) => c.teacherId === currentUser?.id).length;
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!name.trim() || !email.trim()) {
       addToast('Name and email cannot be empty.', 'error');
       return;
     }
-    const updated = updateProfile({
-      name: name.trim(),
-      email: email.trim(),
-      title: title.trim(),
-      bio: bio.trim(),
-    });
-    if (updated) {
-      syncUserIdentity(updated);
+    try {
+      const updated = await updateProfile({
+        name: name.trim(),
+        email: email.trim(),
+        title: title.trim(),
+        bio: bio.trim(),
+      });
+      setName(updated.name);
+      setEmail(updated.email);
       addToast('Teacher profile updated!');
       setIsEditing(false);
+    } catch (updateError) {
+      addToast(updateError.message, 'error');
     }
   };
 
   const handleCancel = () => {
     setName(currentUser?.name || '');
     setEmail(currentUser?.email || '');
-    setTitle(currentUser?.title || 'Principal Engineering Instructor');
+    setTitle(currentUser?.title || '');
     setBio(currentUser?.bio || '');
     setIsEditing(false);
   };
@@ -152,7 +155,7 @@ export default function TeacherProfile() {
                 <div className="rounded-2xl bg-[#E5F8F4]/70 border border-[#BEECE3] p-4">
                   <p className="text-xs font-semibold text-[#0FAF9A]">Title</p>
                   <p className="text-sm font-bold text-[#18243A] mt-1">
-                    {currentUser?.title || 'Course Instructor'}
+                    {currentUser?.title || 'Not set'}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-[#F0EBFF]/70 border border-[#DDD3FE] p-4">

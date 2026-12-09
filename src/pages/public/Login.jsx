@@ -17,22 +17,20 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
 export default function Login() {
-  const { login, loginAsDemo } = useAuth();
+  const { login } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialRole = searchParams.get('role') === 'teacher' ? 'teacher' : 'student';
 
   const [role, setRole] = useState(initialRole);
-  const [email, setEmail] = useState(
-    initialRole === 'teacher' ? 'elena@learnspace.io' : 'alex@learnspace.io'
-  );
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     if (!email.trim() || !password.trim()) {
@@ -40,28 +38,23 @@ export default function Login() {
       return;
     }
 
-    const res = login({ email, password });
-    if (!res.success) {
-      setError(res.error);
-      return;
+    setIsSubmitting(true);
+    try {
+      const user = await login({ email, password });
+      if (user.role !== role) {
+        setRole(user.role);
+      }
+      addToast(`Welcome back, ${user.name}!`);
+      navigate(user.role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard');
+    } catch (loginError) {
+      setError(loginError.message);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    addToast(`Welcome back, ${res.user.name}!`);
-    navigate(res.user.role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard');
   };
 
   const handleRoleSelect = (nextRole) => {
     setRole(nextRole);
-    setEmail(nextRole === 'teacher' ? 'elena@learnspace.io' : 'alex@learnspace.io');
-    setPassword('password123');
-  };
-
-  const handleDemoLogin = () => {
-    const res = loginAsDemo(role);
-    if (res.success) {
-      addToast(`Signed in as ${res.user.name} (${role})`);
-      navigate(role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard');
-    }
   };
 
   return (
@@ -127,9 +120,6 @@ export default function Login() {
                 </span>
               </button>
             </div>
-            <p className="text-xs text-[#64748B]">
-              Demo account selected. You can replace these details with your own.
-            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -145,7 +135,7 @@ export default function Login() {
               icon={Mail}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="alex@learnspace.io"
+              placeholder="you@example.com"
               required
             />
 
@@ -169,45 +159,21 @@ export default function Login() {
               }
             />
 
-            <div className="flex items-center justify-between text-xs">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-[#64748B] font-medium">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-[#CBD5E1] text-[#6C4CF1] focus:ring-[#6C4CF1]"
-                />
-                <span>Remember me</span>
-              </label>
-
+            <div className="flex justify-end text-xs">
               <button
                 type="button"
-                onClick={() =>
-                  addToast('Password reset links will be enabled in the backend phase.', 'info')
-                }
+                onClick={() => addToast('Password reset is not available yet.', 'info')}
                 className="font-semibold text-[#6C4CF1] hover:underline"
               >
                 Forgot password?
               </button>
             </div>
 
-            <Button type="submit" className="w-full" size="lg">
-              <span>Continue as {role === 'teacher' ? 'Teacher' : 'Student'}</span>
+            <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
+              <span>{isSubmitting ? 'Signing in...' : `Sign in as ${role}`}</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
           </form>
-
-          <button
-            type="button"
-            onClick={handleDemoLogin}
-            className={`w-full rounded-xl border px-4 py-2.5 text-sm font-bold transition-colors ${
-              role === 'teacher'
-                ? 'border-[#BEECE3] bg-[#E5F8F4] text-[#0FAF9A] hover:bg-[#D2F2EB]'
-                : 'border-[#DDD3FE] bg-[#F0EBFF] text-[#6C4CF1] hover:bg-[#E4DBFF]'
-            }`}
-          >
-            Enter {role === 'teacher' ? 'Teacher' : 'Student'} Demo
-          </button>
 
           <p className="text-center text-sm text-[#64748B]">
             Don&apos;t have an account?{' '}

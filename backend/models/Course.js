@@ -86,12 +86,6 @@ const courseSchema = new mongoose.Schema(
       default: "#7C3AED"
     },
 
-    baseEnrolmentCount: {
-      type: Number,
-      default: 0,
-      min: 0
-    },
-
     rating: {
       type: Number,
       default: 0,

@@ -1,168 +1,149 @@
-import mongoose from "mongoose";
 
-import User from "../models/User.js";
-import Course from "../models/Course.js";
-import Enrollment from "../models/Enrollment.js";
-import Activity from "../models/Activity.js";
-import Notification from "../models/Notification.js";
+import mongoose from "mongoose"
+import User from "../models/User.js"
+import Course from "../models/Course.js"
+import Enrollment from "../models/Enrollment.js"
+import Activity from "../models/Activity.js"
+import Notification from "../models/Notification.js"
+import {generateToken} from "../generatingToken.js"
+import {requireAuth,requireRole} from "../auth.js"
 
-import { generateToken } from "../generatingToken.js";
-import { requireAuth, requireRole } from "../auth.js";
-
-const idOf = (value) => String(value?._id ?? value?.id ?? value);
+const idOf=(value)=>String(value?._id||value?.id||value)
 
 async function addActivity(data) {
-  return Activity.create(data);
+  return Activity.create(data)
 }
 
 async function findOwnedCourse(courseId, teacherId) {
   if (!mongoose.isValidObjectId(courseId)) {
-    throw new Error("Invalid course ID.");
+    throw new Error("Invalid course ID.")
+  }
+  const course=await Course.findById(courseId)
+  if (!course){
+    throw new Error("Course not found.")
   }
 
-  const course = await Course.findById(courseId);
-
-  if (!course) {
-    throw new Error("Course not found.");
+  if (idOf(course.teacherId)!==idOf(teacherId)){
+    throw new Error("You are not allowed to modify this course.")
   }
-
-  if (idOf(course.teacherId) !== idOf(teacherId)) {
-    throw new Error("You are not allowed to modify this course.");
-  }
-
-  return course;
+  return course
 }
+
 
 export const resolvers = {
   Query: {
-    hello: () => "Welcome to LearnSpace GraphQL API!",
-
-    me: (_, __, { user }) => user,
-
-    courses: async (_, { search, category, difficulty }) => {
-      const filter = {};
-
+    hello: () => "Welcome to LearnSpace GraphQL API",
+    me: (parent,args,context) => {
+      return context.user
+    },
+ 
+    courses: async (parent,args)=>{
+      const {search,category,difficulty}=args
+      const filter={}
       if (category) {
-        filter.category = category;
+        filter.category=category
       }
-
       if (difficulty) {
-        filter.difficulty = difficulty;
+        filter.difficulty=difficulty
       }
 
       if (search) {
-        const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
         filter.$or = [
-          { title: { $regex: safeSearch, $options: "i" } },
-          { description: { $regex: safeSearch, $options: "i" } },
-          { category: { $regex: safeSearch, $options: "i" } }
+          { title: { $regex: search, $options: "i" } },
+          { description: { $regex: search, $options: "i" } },   //given by copilot, have to understand
+          { category: { $regex: search, $options: "i" } }
         ];
       }
-
       return Course.find(filter).sort({ createdAt: -1 });
     },
 
-    course: async (_, { id }) => {
-      if (!mongoose.isValidObjectId(id)) {
-        throw new Error("Invalid course ID.");
+    course: async (parent,args)=>{
+      const course=await Course.findById(args.id)
+      if (!course) {
+        throw new Error("Course not found.")
       }
-
-      return Course.findById(id);
+      return course
     },
 
-    myCourses: async (_, __, { user }) => {
-      requireRole(user, "teacher");
-
-      return Course.find({ teacherId: user._id }).sort({
-        createdAt: -1
-      });
+    myCourses: async (parent,args,context)=>{
+      requireRole(context.user, "teacher")
+      return Course.find({
+        teacherId: context.user._id
+      }).sort({createdAt:-1 })
     },
 
-    myEnrollments: async (_, __, { user }) => {
-      requireRole(user, "student");
-
-      return Enrollment.find({ studentId: user._id }).sort({
-        enrolledAt: -1
-      });
+    myEnrollments: async (parent,args,context) => {
+      requireRole(context.user, "student")
+      return Enrollment.find({studentId: context.user._id}).sort({ enrolledAt: -1 });
     },
 
-    courseEnrollments: async (_, { courseId }, { user }) => {
-      requireRole(user, "teacher");
-
-      await findOwnedCourse(courseId, user._id);
-
-      return Enrollment.find({ courseId }).sort({
-        enrolledAt: -1
-      });
+    courseEnrollments:async (parent,args,context)=>{
+      requireRole(context.user,"teacher")
+      await findOwnedCourse(args.courseId,context.user._id)
+      return Enrollment.find({courseId: args.courseId}).sort({ enrolledAt: -1 });
     },
 
-    activities: async (_, { limit = 20 }, { user }) => {
-      const safeLimit = Math.min(Math.max(limit, 1), 100);
+    activities: async (parent,args,context)=>{                  //given by copilot, have to understand
+      const limit=Math.min(Math.max(args.limit || 20, 1), 100)
+      let filter={audience:"all" };
 
-      let filter;
-
-      if (!user) {
-        filter = { audience: "all" };
-      } else {
+      if (context.user) {
         filter = {
           $or: [
             { audience: "all" },
-            { audience: user.role },
-            { userId: user._id }
+            { audience: context.user.role },
+            { userId: context.user._id }
           ]
         };
       }
-
       return Activity.find(filter)
         .sort({ timestamp: -1 })
-        .limit(safeLimit);
+        .limit(limit);
     },
 
-    notifications: async (_, __, { user }) => {
-      requireAuth(user);
+    notifications: async (parent, args, context) => {
 
-      return Notification.find({ userId: user._id }).sort({
-        time: -1
-      });
+      requireAuth(context.user);
+
+      return Notification.find({
+        userId: context.user._id
+      }).sort({ time: -1 });
     }
+
   },
 
   Mutation: {
-    signup: async (_, { input }) => {
-      const name = input.name.trim();
-      const email = input.email.trim().toLowerCase();
-      const password = input.password;
-      const role = input.role || "student";
+
+    signup: async (parent, args) => {
+
+      const input=args.input
+      const name=input.name.trim();
+      const email=input.email.trim().toLowerCase()
+      const password=input.password
+      const role=input.role||"student"
 
       if (!name) {
-        throw new Error("Name is required.");
+        throw new Error("Name is required.")
       }
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error("Please enter a valid email address.");
+      }  //given by copilot, have to understand
+
+      if (password.length<6) {
+        throw new Error("Password must contain at least 6 characters.")
       }
 
-      if (password.length < 6) {
-        throw new Error("Password must contain at least 6 characters.");
-      }
-
-      if (!["student", "teacher"].includes(role)) {
+      if (role!=="student" &&role!=="teacher") {
         throw new Error("Invalid user role.");
       }
 
-      const existingUser = await User.findOne({ email });
+      const existingUser=await User.findOne({ email });
 
-      if (existingUser) {
+      if(existingUser){
         throw new Error("An account with this email already exists.");
       }
-
-      const user = await User.create({
-        name,
-        email,
-        password,
-        role
-      });
+      const user = await User.create({name,email,password,role})
 
       await addActivity({
         audience: role,
@@ -178,17 +159,17 @@ export const resolvers = {
       };
     },
 
-    login: async (_, { email, password }) => {
-      const user = await User.findOne({
-        email: email.trim().toLowerCase()
-      }).select("+password");
+
+    login: async (parent, args) => {
+
+      const email = args.email.trim().toLowerCase()
+      const password = args.password
+      const user = await User.findOne({ email }).select("+password")
 
       if (!user) {
         throw new Error("Invalid email or password.");
       }
-
-      const isPasswordCorrect = await user.comparePassword(password);
-
+      const isPasswordCorrect = await user.comparePassword(password)
       if (!isPasswordCorrect) {
         throw new Error("Invalid email or password.");
       }
@@ -199,37 +180,73 @@ export const resolvers = {
       };
     },
 
-    updateProfile: async (_, { input }, { user }) => {
-      requireAuth(user);
 
+    updateProfile: async (parent, args, context) => {
+      requireAuth(context.user)
+      const user = context.user
+      const input = args.input
       const allowedFields = [
         "name",
+        "email",
         "avatarColor",
         "bio",
         "title",
         "learningGoal"
-      ];
-
-      for (const field of allowedFields) {
+      ]
+      for (const field of allowedFields){
         if (input[field] !== undefined) {
-          user[field] = input[field];
+          if (field === "email") {
+            user.email = input.email.trim().toLowerCase();
+          } else {
+            user[field] = input[field];
+          }
         }
       }
 
+
+      if (input.email!==undefined) {
+
+        if (!user.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email)) {
+          throw new Error("Please enter a valid email address.")
+        }
+        const existingUser = await User.findOne({
+          email: user.email,
+          _id: { $ne: user._id }
+        })
+        if (existingUser) {
+          throw new Error("An account with this email already exists.")
+        }
+      }
       await user.save();
 
-      return user;
+      if (input.name!==undefined&&user.role==="teacher") {
+
+        await Course.updateMany(
+          {teacherId: user._id},
+          {$set:{teacherName:user.name}}
+        );
+      }
+
+      if (input.name!==undefined&&user.role==="student"){
+        await Enrollment.updateMany(
+          {studentId: user._id},
+          {$set:{ studentName: user.name } }
+        )
+      }
+
+      return user
     },
 
-    createCourse: async (_, { input }, { user }) => {
-      requireRole(user, "teacher");
-
+    createCourse: async (parent, args, context) => {
+      requireRole(context.user, "teacher");
+      const user = context.user;
       const course = await Course.create({
-        ...input,
+        ...args.input,
         teacherId: user._id,
         teacherName: user.name,
         teacherAvatarColor: user.avatarColor
       });
+
 
       await addActivity({
         audience: "all",
@@ -242,96 +259,94 @@ export const resolvers = {
       return course;
     },
 
-    updateCourse: async (_, { id, input }, { user }) => {
-      requireRole(user, "teacher");
 
-      const course = await findOwnedCourse(id, user._id);
-
-      Object.assign(course, input);
-
-      await course.save();
-
-      return course;
+    updateCourse: async (parent, args, context) => {
+      requireRole(context.user, "teacher")
+      const course=await findOwnedCourse(
+        args.id,
+        context.user._id
+      )
+      Object.assign(course,args.input)
+      await course.save()
+      return course
     },
 
-    deleteCourse: async (_, { id }, { user }) => {
-      requireRole(user, "teacher");
 
-      const course = await findOwnedCourse(id, user._id);
-
-      await Course.findByIdAndDelete(id);
-
-      await Enrollment.deleteMany({ courseId: course._id });
-
-      return true;
+    deleteCourse:async (parent, args, context)=>{
+      requireRole(context.user, "teacher")
+      const course = await findOwnedCourse(
+        args.id,
+        context.user._id
+      )
+      await Course.findByIdAndDelete(args.id)
+      await Enrollment.deleteMany({
+        courseId: course._id
+      })
+      return true
     },
 
-    addLesson: async (_, { courseId, input }, { user }) => {
-      requireRole(user, "teacher");
 
-      const course = await findOwnedCourse(courseId, user._id);
-
-      course.lessons.push(input);
-
-      await course.save();
-
-      return course;
+    addLesson: async (parent, args, context)=>{
+      requireRole(context.user,"teacher")
+      const course = await findOwnedCourse(
+        args.courseId,
+        context.user._id
+      )
+      course.lessons.push(args.input)
+      await course.save()
+      return course
     },
 
-    updateLesson: async (_, { courseId, lessonId, input }, { user }) => {
-      requireRole(user, "teacher");
+    updateLesson:async (parent, args, context) =>{
+      requireRole(context.user, "teacher")
+      const course = await findOwnedCourse(
+        args.courseId,
+        context.user._id
+      )
+      const lesson = course.lessons.id(args.lessonId)
+      if (!lesson) {
+        throw new Error("Lesson not found.")
+      }
+      Object.assign(lesson, args.input)
+      await course.save()
+      return course
+    },
 
-      const course = await findOwnedCourse(courseId, user._id);
 
-      const lesson = course.lessons.id(lessonId);
-
+    deleteLesson: async (parent, args, context)=>{
+      requireRole(context.user,"teacher")
+      const course = await findOwnedCourse(
+        args.courseId,
+        context.user._id
+      )
+      const lesson = course.lessons.id(args.lessonId)
       if (!lesson) {
         throw new Error("Lesson not found.");
       }
-
-      Object.assign(lesson, input);
-
-      await course.save();
-
-      return course;
-    },
-
-    deleteLesson: async (_, { courseId, lessonId }, { user }) => {
-      requireRole(user, "teacher");
-
-      const course = await findOwnedCourse(courseId, user._id);
-
-      const lesson = course.lessons.id(lessonId);
-
-      if (!lesson) {
-        throw new Error("Lesson not found.");
-      }
-
-      lesson.deleteOne();
-
-      await course.save();
+      lesson.deleteOne()
+      await course.save()
 
       await Enrollment.updateMany(
-        { courseId: course._id },
-        { $pull: { completedLessonIds: lessonId } }
-      );
+        {courseId:course._id},
+        {$pull: {completedLessonIds:args.lessonId}}
+      )
 
-      return course;
+      return course
     },
 
-    enrollInCourse: async (_, { courseId }, { user }) => {
-      requireRole(user, "student");
+
+    enrollInCourse: async (parent, args, context) => {
+      requireRole(context.user, "student")
+      const user = context.user
+      const courseId = args.courseId
 
       if (!mongoose.isValidObjectId(courseId)) {
         throw new Error("Invalid course ID.");
       }
-
-      const course = await Course.findById(courseId);
-
+      const course = await Course.findById(courseId)
       if (!course) {
         throw new Error("Course not found.");
       }
-
       const existingEnrollment = await Enrollment.findOne({
         studentId: user._id,
         courseId
@@ -342,125 +357,119 @@ export const resolvers = {
       }
 
       const enrollment = await Enrollment.create({
-        studentId: user._id,
-        studentName: user.name,
-        studentEmail: user.email,
+        studentId:user._id,
+        studentName:user.name,
+        studentEmail:user.email,
         courseId
       });
 
       await Notification.create({
-        userId: course.teacherId,
-        role: "teacher",
-        title: "New course enrollment",
-        message: `${user.name} enrolled in ${course.title}`,
-        type: "enrollment"
-      });
-
-      return enrollment;
+        userId:course.teacherId,
+        role:"teacher",
+        title:"New course enrollment",
+        message:`${user.name} enrolled in ${course.title}`,
+        type:"enrollment"
+      })
+      return enrollment
     },
 
-    markLessonCompleted: async (
-      _,
-      { courseId, lessonId },
-      { user }
-    ) => {
-      requireRole(user, "student");
+
+    markLessonCompleted: async (parent, args, context)=>{
+      requireRole(context.user, "student")
+      const user = context.user
+      const courseId = args.courseId
+      const lessonId = args.lessonId
 
       if (
-        !mongoose.isValidObjectId(courseId) ||
+        !mongoose.isValidObjectId(courseId)||
         !mongoose.isValidObjectId(lessonId)
       ) {
-        throw new Error("Invalid course or lesson ID.");
+        throw new Error("Invalid course or lesson ID.")
       }
-
-      const course = await Course.findById(courseId);
+      const course=await Course.findById(courseId)
 
       if (!course) {
-        throw new Error("Course not found.");
+        throw new Error("Course not found.")
       }
-
-      const lesson = course.lessons.id(lessonId);
-
+      const lesson = course.lessons.id(lessonId)
       if (!lesson) {
-        throw new Error("Lesson not found.");
+        throw new Error("Lesson not found.")
       }
 
       const enrollment = await Enrollment.findOne({
         studentId: user._id,
         courseId
-      });
+      })
 
-      if (!enrollment) {
+      if (!enrollment){
         throw new Error("You are not enrolled in this course.");
       }
 
-      const alreadyCompleted = enrollment.completedLessonIds.some(
-        (id) => idOf(id) === idOf(lessonId)
-      );
+
+      const alreadyCompleted=enrollment.completedLessonIds.some(
+        (id)=>idOf(id)===idOf(lessonId)
+      )
 
       if (!alreadyCompleted) {
-        enrollment.completedLessonIds.push(lessonId);
-        await enrollment.save();
+        enrollment.completedLessonIds.push(lessonId)
+        await enrollment.save()
       }
 
-      return enrollment;
+      return enrollment
     },
 
-    markNotificationRead: async (_, { id }, { user }) => {
-      requireAuth(user);
+    markNotificationRead: async (parent, args, context) => {
 
+      requireAuth(context.user)
       const notification = await Notification.findOne({
-        _id: id,
-        userId: user._id
-      });
+        _id: args.id,
+        userId: context.user._id
+      })
 
       if (!notification) {
         throw new Error("Notification not found.");
       }
-
-      notification.read = true;
-
-      await notification.save();
-
-      return notification;
+      notification.read = true
+      await notification.save()
+      return notification
     },
 
-    markAllNotificationsRead: async (_, __, { user }) => {
-      requireAuth(user);
-
+    markAllNotificationsRead: async (parent, args, context) => {
+      requireAuth(context.user)
       await Notification.updateMany(
-        { userId: user._id, read: false },
-        { $set: { read: true } }
-      );
+        {
+          userId: context.user._id,
+          read: false
+        },
+        {
+          $set:{read:true }
+        }
+      )
 
-      return true;
+      return true
     }
+
   },
 
   User: {
-    id: (user) => idOf(user._id),
-    joinedAt: (user) => user.joinedAt?.toISOString() || null
+    id:(user) => idOf(user._id),
+    joinedAt:(user) => user.joinedAt?.toISOString() || null
   },
+
 
   Course: {
     id: (course) => idOf(course._id),
-
-    teacherId: (course) => idOf(course.teacherId),
-
+    teacherId: (course) =>idOf(course.teacherId),
     enrolmentCount: async (course) => {
-      const count = await Enrollment.countDocuments({
+      return Enrollment.countDocuments({
         courseId: course._id
-      });
-
-      return (course.baseEnrolmentCount || 0) + count;
+      })
     },
-
-    createdAt: (course) => course.createdAt?.toISOString() || null,
-
-    updatedAt: (course) => course.updatedAt?.toISOString() || null,
-
-    lessons: (course) => course.lessons || []
+    createdAt:(course)=>course.createdAt?.toISOString()||null,
+    updatedAt:(course)=>course.updatedAt?.toISOString()||null,
+    lessons:(course)=>course.lessons||[]
   },
+
 
   Lesson: {
     id: (lesson) => idOf(lesson._id)
@@ -468,59 +477,60 @@ export const resolvers = {
 
   Enrollment: {
     id: (enrollment) => idOf(enrollment._id),
-
     studentId: (enrollment) => idOf(enrollment.studentId),
-
     courseId: (enrollment) => idOf(enrollment.courseId),
-
-    completedLessonIds: (enrollment) =>
-      enrollment.completedLessonIds.map(idOf),
-
-    completedCount: (enrollment) =>
-      enrollment.completedLessonIds.length,
-
+    completedLessonIds: (enrollment) => {
+      return enrollment.completedLessonIds.map(idOf);
+    },
+    completedCount: (enrollment) => {
+      return enrollment.completedLessonIds.length;
+    },
     totalLessons: async (enrollment) => {
-      const course = await Course.findById(enrollment.courseId);
-
-      return course?.lessons.length || 0;
+      const course = await Course.findById(enrollment.courseId)
+      return course ? course.lessons.length : 0
     },
 
     progress: async (enrollment) => {
-      const course = await Course.findById(enrollment.courseId);
-
-      const totalLessons = course?.lessons.length || 0;
-
+      const course = await Course.findById(enrollment.courseId)
+      const totalLessons = course ? course.lessons.length : 0
       if (totalLessons === 0) {
-        return 0;
+        return 0
       }
-
-      return Math.round(
-        (enrollment.completedLessonIds.length / totalLessons) * 100
-      );
+      const completed = enrollment.completedLessonIds.length
+      return Math.round((completed / totalLessons) * 100)
     },
 
-    course: (enrollment) => Course.findById(enrollment.courseId),
+    course: (enrollment) => {
+      return Course.findById(enrollment.courseId)
+    },
 
-    enrolledAt: (enrollment) =>
-      enrollment.enrolledAt?.toISOString() || null
+    enrolledAt: (enrollment) => {
+      return enrollment.enrolledAt?.toISOString() || null
+    }
+
   },
+
 
   Activity: {
     id: (activity) => idOf(activity._id),
+    userId: (activity) => {
+      return activity.userId ? idOf(activity.userId) : null
+    },
 
-    userId: (activity) =>
-      activity.userId ? idOf(activity.userId) : null,
+    timestamp: (activity) => {
+      return activity.timestamp?.toISOString() || null
+    }
 
-    timestamp: (activity) =>
-      activity.timestamp?.toISOString() || null
   },
 
   Notification: {
-    id: (notification) => idOf(notification._id),
 
-    userId: (notification) => idOf(notification.userId),
+    id:(notification) => idOf(notification._id),
+    userId:(notification) => idOf(notification.userId),
+    time:(notification) => {
+      return notification.time?.toISOString() || null;
+    }
 
-    time: (notification) =>
-      notification.time?.toISOString() || null
   }
-};
+
+}

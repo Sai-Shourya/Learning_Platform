@@ -30,10 +30,14 @@ export default function EditCourse() {
     );
   }
 
-  const handleUpdate = (updates) => {
-    updateCourse(course.id, updates);
-    addToast(`Saved changes to "${updates.title}"!`);
-    navigate(`/teacher/courses/${course.id}`);
+  const handleUpdate = async (updates) => {
+    try {
+      await updateCourse(course.id, updates);
+      addToast(`Saved changes to "${updates.title}"!`);
+      navigate(`/teacher/courses/${course.id}`);
+    } catch (updateError) {
+      addToast(updateError.message, 'error');
+    }
   };
 
   return (

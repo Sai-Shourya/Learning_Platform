@@ -1,6 +1,6 @@
 import React from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
-import { COURSE_CATEGORIES, DIFFICULTY_LEVELS } from '../../data/mockCourses';
+import { COURSE_CATEGORIES, DIFFICULTY_LEVELS } from '../../data/courseOptions';
 
 export default function CourseFilters({
   search,

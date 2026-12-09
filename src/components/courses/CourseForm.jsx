@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ImagePlus, Upload, X, Tag } from 'lucide-react';
 import Input from '../common/Input';
 import Button from '../common/Button';
-import { COURSE_CATEGORIES, DIFFICULTY_LEVELS } from '../../data/mockCourses';
+import { COURSE_CATEGORIES, DIFFICULTY_LEVELS } from '../../data/courseOptions';
 import { THUMBNAIL_PRESETS } from '../../utils/thumbnails';
 
 export default function CourseForm({

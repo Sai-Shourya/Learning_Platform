@@ -2,20 +2,22 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import CourseForm from '../../components/courses/CourseForm';
-import { useAuth } from '../../context/AuthContext';
 import { useLMS } from '../../context/LMSContext';
 import { useToast } from '../../context/ToastContext';
 
 export default function CreateCourse() {
-  const { currentUser } = useAuth();
   const { createCourse } = useLMS();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  const handleCreate = (courseInput) => {
-    const created = createCourse(courseInput, currentUser);
-    addToast(`Created course "${created.title}"!`);
-    navigate(`/teacher/courses/${created.id}`);
+  const handleCreate = async (courseInput) => {
+    try {
+      const created = await createCourse(courseInput);
+      addToast(`Created course "${created.title}"!`);
+      navigate(`/teacher/courses/${created.id}`);
+    } catch (createError) {
+      addToast(createError.message, 'error');
+    }
   };
 
   return (

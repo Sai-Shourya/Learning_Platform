@@ -3,8 +3,9 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function ProtectedRoute({ allowedRole, children }) {
-  const { isAuthenticated, currentUser } = useAuth();
+  const { isAuthenticated, currentUser, ready } = useAuth();
 
+  if (!ready) return null;
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }

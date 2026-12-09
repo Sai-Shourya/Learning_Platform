@@ -9,7 +9,6 @@ import {
   GraduationCap,
   Layers,
   Menu,
-  Play,
   Sparkles,
   TrendingUp,
   Users,
@@ -25,11 +24,18 @@ import { getCategoryStyle, getDifficultyStyle } from '../../utils/helpers';
 
 export default function LandingPage() {
   const { courses, getCourseEnrolmentCount } = useLMS();
-  const { isAuthenticated, currentUser, loginAsDemo } = useAuth();
+  const { isAuthenticated, currentUser } = useAuth();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const featuredCourses = courses.slice(0, 6);
+  const showcaseCourse = featuredCourses[0];
+  const instructorCount = new Set(courses.map((course) => course.teacherId)).size;
+  const lessonCount = courses.reduce((total, course) => total + (course.lessons?.length || 0), 0);
+  const enrollmentCount = courses.reduce(
+    (total, course) => total + getCourseEnrolmentCount(course),
+    0
+  );
 
   const handleStartTeaching = () => {
     if (isAuthenticated && currentUser?.role === 'teacher') {
@@ -43,8 +49,7 @@ export default function LandingPage() {
     if (isAuthenticated && currentUser?.role === 'student') {
       navigate('/student/explore');
     } else {
-      loginAsDemo('student');
-      navigate('/student/explore');
+      navigate('/login');
     }
   };
 
@@ -210,55 +215,58 @@ export default function LandingPage() {
                     </span>
                   </div>
 
-                  {/* Mock Hero Video Lesson Card */}
                   <div className="rounded-2xl bg-gradient-to-br from-[#6C4CF1] via-[#8B5CF6] to-[#29B6D1] p-5 text-white relative overflow-hidden">
                     <div className="absolute -right-8 -bottom-8 w-36 h-36 rounded-full bg-white/15" />
                     <div className="flex items-center justify-between">
                       <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">
-                        Web Development
+                        {showcaseCourse?.category || 'LearnSpace Courses'}
                       </span>
-                      <span className="text-xs font-semibold opacity-90">Lesson 3 of 5</span>
+                      <span className="text-xs font-semibold opacity-90">
+                        {showcaseCourse
+                          ? `${showcaseCourse.lessons?.length || 0} lessons`
+                          : 'Explore the catalog'}
+                      </span>
                     </div>
-                    <h3 className="text-lg font-extrabold mt-4">Complete React Development</h3>
+                    <h3 className="text-lg font-extrabold mt-4">
+                      {showcaseCourse?.title || 'Start Learning on LearnSpace'}
+                    </h3>
                     <p className="text-xs text-white/85 mt-1">
-                      Mastering Context API &amp; Scalable State Management
+                      {showcaseCourse?.description ||
+                        'Discover courses created by LearnSpace instructors.'}
                     </p>
                     <div className="mt-5 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="w-9 h-9 rounded-full bg-white text-[#6C4CF1] flex items-center justify-center shadow-sm">
-                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                          <BookOpen className="w-4 h-4" />
                         </div>
-                        <span className="text-xs font-bold">Continue Lesson · 19 min</span>
+                        <span className="text-xs font-bold">
+                          {showcaseCourse
+                            ? `${getCourseEnrolmentCount(showcaseCourse)} enrolled`
+                            : 'Courses published by teachers'}
+                        </span>
                       </div>
-                      <span className="text-sm font-extrabold">60%</span>
-                    </div>
-                    <div className="mt-3 h-2 rounded-full bg-white/25 overflow-hidden">
-                      <div className="h-full w-3/5 rounded-full bg-[#0FAF9A]" />
                     </div>
                   </div>
 
                   {/* Mini Course Strip */}
                   <div className="grid grid-cols-2 gap-3 mt-4">
-                    <div className="rounded-2xl bg-[#FFF6E5] border border-[#FCE1AD] p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-[#D9820B]">AI &amp; ML</span>
-                        <TrendingUp className="w-4 h-4 text-[#F5A623]" />
+                    {featuredCourses.slice(1, 3).map((course) => (
+                      <div
+                        key={course.id}
+                        className="rounded-2xl bg-[#E8F8FC] border border-[#C1ECF5] p-3.5"
+                      >
+                        <p className="text-[11px] font-bold text-[#1E8EA6]">{course.category}</p>
+                        <p className="text-xs font-bold text-[#18243A] mt-2">{course.title}</p>
+                        <p className="text-[11px] text-[#64748B] mt-0.5">
+                          {course.lessons?.length || 0} lessons
+                        </p>
                       </div>
-                      <p className="text-xs font-bold text-[#18243A] mt-2">
-                        Intro to Machine Learning
+                    ))}
+                    {featuredCourses.length < 2 && (
+                      <p className="col-span-2 rounded-2xl bg-[#F7F8FC] border border-[#E5EAF2] p-3.5 text-xs text-[#64748B]">
+                        Courses published by instructors will appear here.
                       </p>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">1,640 learners</p>
-                    </div>
-                    <div className="rounded-2xl bg-[#E8F8FC] border border-[#C1ECF5] p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-[#1E8EA6]">Database</span>
-                        <Layers className="w-4 h-4 text-[#29B6D1]" />
-                      </div>
-                      <p className="text-xs font-bold text-[#18243A] mt-2">
-                        PostgreSQL Mastery
-                      </p>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">4 structured modules</p>
-                    </div>
+                    )}
                   </div>
                 </div>
 
@@ -268,17 +276,23 @@ export default function LandingPage() {
                     <Award className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-[#18243A]">Course Completed!</p>
-                    <p className="text-[11px] text-[#64748B]">Python Fundamentals · 100%</p>
+                    <p className="text-xs font-extrabold text-[#18243A]">Courses Published</p>
+                    <p className="text-[11px] text-[#64748B]">{courses.length} available</p>
                   </div>
                 </div>
 
                 {/* Floating Teacher Pill Bottom Left */}
                 <div className="hidden sm:flex items-center gap-3 rounded-2xl bg-white border border-[#E5EAF2] shadow-card px-4 py-3 absolute -bottom-5 -left-6">
-                  <Avatar name="Prof. Elena Vance" color="#0FAF9A" size="sm" />
+                  <Avatar
+                    name={showcaseCourse?.teacherName || 'LearnSpace Instructor'}
+                    color={showcaseCourse?.teacherAvatarColor || '#0FAF9A'}
+                    size="sm"
+                  />
                   <div>
-                    <p className="text-xs font-extrabold text-[#18243A]">Prof. Elena Vance</p>
-                    <p className="text-[11px] text-[#64748B]">4.9★ Instructor Rating</p>
+                    <p className="text-xs font-extrabold text-[#18243A]">
+                      {showcaseCourse?.teacherName || 'LearnSpace Instructor'}
+                    </p>
+                    <p className="text-[11px] text-[#64748B]">Course instructor</p>
                   </div>
                 </div>
               </div>
@@ -292,30 +306,30 @@ export default function LandingPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             {
-              label: 'Active Learners',
-              value: '12,400+',
-              sub: 'Growing daily across 40+ countries',
+              label: 'Published Courses',
+              value: courses.length,
+              sub: 'Available in the course catalog',
               bg: 'bg-white border-[#E5EAF2]',
               accent: 'text-[#6C4CF1]',
             },
             {
-              label: 'Expert-Led Courses',
-              value: `${courses.length * 10}+`,
-              sub: 'Structured lessons & hands-on guides',
+              label: 'Instructors',
+              value: instructorCount,
+              sub: 'Teaching on LearnSpace',
               bg: 'bg-[#E5F8F4] border-[#BEECE3]',
               accent: 'text-[#0FAF9A]',
             },
             {
-              label: 'Completion Rate',
-              value: '94%',
-              sub: 'Focused distraction-free player',
+              label: 'Lessons',
+              value: lessonCount,
+              sub: 'Published across all courses',
               bg: 'bg-[#FFF6E5] border-[#FCE1AD]',
               accent: 'text-[#D9820B]',
             },
             {
-              label: 'Learner Satisfaction',
-              value: '4.9 / 5',
-              sub: 'Rated by students & educators',
+              label: 'Enrollments',
+              value: enrollmentCount,
+              sub: 'Across published courses',
               bg: 'bg-[#E8F8FC] border-[#C1ECF5]',
               accent: 'text-[#1E8EA6]',
             },
@@ -530,7 +544,7 @@ export default function LandingPage() {
               Ready to transform how you learn &amp; teach?
             </h2>
             <p className="text-sm sm:text-base text-white/85 mt-2 max-w-xl">
-              Try both the Student Portal and Teacher Studio instantly using our interactive demo.
+              Create an account to explore courses or publish your first lesson.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
@@ -545,7 +559,7 @@ export default function LandingPage() {
                 className="bg-white/10 text-white border-white/30 hover:bg-white/20"
                 size="lg"
               >
-                Try Demo Login
+                Sign In
               </Button>
             </Link>
           </div>

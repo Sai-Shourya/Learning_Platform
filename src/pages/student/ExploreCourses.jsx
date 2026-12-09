@@ -58,9 +58,13 @@ export default function ExploreCourses() {
     return list;
   }, [courses, search, category, difficulty, sortBy, getCourseEnrolmentCount]);
 
-  const handleEnroll = (course) => {
-    enrollInCourse(course.id, currentUser);
-    addToast(`Enrolled in "${course.title}"!`);
+  const handleEnroll = async (course) => {
+    try {
+      await enrollInCourse(course.id);
+      addToast(`Enrolled in "${course.title}"!`);
+    } catch (enrollError) {
+      addToast(enrollError.message, 'error');
+    }
   };
 
   const resetFilters = () => {

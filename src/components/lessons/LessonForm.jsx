@@ -22,12 +22,9 @@ export default function LessonForm({
 }) {
   const [title, setTitle] = useState(initialData?.title || '');
   const [description, setDescription] = useState(initialData?.description || '');
-  const [content, setContent] = useState(
-    initialData?.content ||
-      `## Lesson Overview\n\nIntroduce the key concepts learners will master in this lesson.\n\n- Key concept one\n- Key concept two\n\n### Action Steps\n1. Read through the core explanation.\n2. Apply the pattern in your own project.`
-  );
+  const [content, setContent] = useState(initialData?.content || '');
   const [videoUrl, setVideoUrl] = useState(initialData?.videoUrl || '');
-  const [duration, setDuration] = useState(initialData?.duration || '15 min');
+  const [duration, setDuration] = useState(initialData?.duration || '');
   const [order, setOrder] = useState(initialData?.order ?? defaultOrder);
   const [previewMode, setPreviewMode] = useState(false);
   const [errors, setErrors] = useState({});
@@ -67,7 +64,7 @@ export default function LessonForm({
       description: description.trim(),
       content: content.trim(),
       videoUrl: videoUrl.trim(),
-      duration: duration.trim() || '15 min',
+      duration: duration.trim(),
       order: Number(order) || 1,
     });
   };

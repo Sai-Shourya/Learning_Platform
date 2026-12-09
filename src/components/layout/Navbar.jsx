@@ -12,10 +12,12 @@ import {
 import Avatar from '../common/Avatar';
 import { useAuth } from '../../context/AuthContext';
 import { useLMS } from '../../context/LMSContext';
+import { useToast } from '../../context/ToastContext';
 
 export default function Navbar({ onOpenSidebar, role }) {
   const { currentUser, logout } = useAuth();
   const { notifications, markNotificationRead, markAllNotificationsRead } = useLMS();
+  const { addToast } = useToast();
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -54,6 +56,22 @@ export default function Navbar({ onOpenSidebar, role }) {
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  const handleMarkRead = async (notificationId) => {
+    try {
+      await markNotificationRead(notificationId);
+    } catch (error) {
+      addToast(error.message, 'error');
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllNotificationsRead();
+    } catch (error) {
+      addToast(error.message, 'error');
+    }
   };
 
   return (
@@ -111,7 +129,7 @@ export default function Navbar({ onOpenSidebar, role }) {
                 {unreadCount > 0 && (
                   <button
                     type="button"
-                    onClick={() => markAllNotificationsRead(role)}
+                    onClick={handleMarkAllRead}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#6C4CF1] hover:underline"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
@@ -130,7 +148,7 @@ export default function Navbar({ onOpenSidebar, role }) {
                     <button
                       key={notif.id}
                       type="button"
-                      onClick={() => markNotificationRead(notif.id)}
+                      onClick={() => handleMarkRead(notif.id)}
                       className={`w-full text-left px-4 py-3.5 hover:bg-[#F7F8FC] transition-colors flex items-start gap-3 ${
                         !notif.read ? 'bg-[#F0EBFF]/30' : ''
                       }`}

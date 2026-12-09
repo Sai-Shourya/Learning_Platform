@@ -32,8 +32,9 @@ export default function Signup() {
   const [role, setRole] = useState(initialRole);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -50,14 +51,16 @@ export default function Signup() {
       return;
     }
 
-    const res = signup({ name, email, password, role });
-    if (!res.success) {
-      setError(res.error);
-      return;
+    setIsSubmitting(true);
+    try {
+      const user = await signup({ name, email, password, role });
+      addToast(`Welcome to LearnSpace, ${user.name}!`);
+      navigate(user.role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard');
+    } catch (signupError) {
+      setError(signupError.message);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    addToast(`Welcome to LearnSpace, ${res.user.name}!`);
-    navigate(role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard');
   };
 
   return (
@@ -202,9 +205,12 @@ export default function Signup() {
               variant={role === 'teacher' ? 'teal' : 'primary'}
               className="w-full"
               size="lg"
+              disabled={isSubmitting}
             >
               <span>
-                Continue as {role === 'teacher' ? 'Teacher' : 'Student'}
+                {isSubmitting
+                  ? 'Creating account...'
+                  : `Continue as ${role === 'teacher' ? 'Teacher' : 'Student'}`}
               </span>
               <ArrowRight className="w-4 h-4" />
             </Button>
